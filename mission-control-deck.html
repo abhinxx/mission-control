@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mission Control — built on Claude</title>
+<style>
+:root{
+  --background: oklch(0.971 0.008 84);
+  --foreground: oklch(0.23 0.006 60);
+  --card: oklch(0.992 0.004 84);
+  --primary: oklch(0.62 0.123 47);
+  --primary-soft: oklch(0.62 0.123 47 / 0.10);
+  --primary-ring: oklch(0.62 0.123 47 / 0.32);
+  --secondary: oklch(0.95 0.008 84);
+  --muted: oklch(0.955 0.008 84);
+  --muted-foreground: oklch(0.51 0.012 60);
+  --accent: oklch(0.94 0.025 55);
+  --accent-foreground: oklch(0.45 0.10 45);
+  --border: oklch(0.90 0.008 80);
+  --border-soft: oklch(0.90 0.008 80 / 0.6);
+  --radius: 0.7rem;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  background:
+    radial-gradient(1200px 700px at 78% -8%, oklch(0.62 0.123 47 / 0.10), transparent 60%),
+    radial-gradient(900px 600px at 0% 110%, oklch(0.62 0.123 47 / 0.06), transparent 55%),
+    var(--background);
+  color:var(--foreground);
+  font-family:'Geist',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+  overflow:hidden;
+}
+.serif{font-family:'Tiempos Headline','Iowan Old Style','Palatino Linotype','Georgia',serif;letter-spacing:-0.015em;}
+::selection{background:oklch(0.62 0.123 47 / 0.18)}
+
+/* ---------- deck shell ---------- */
+.deck{position:fixed;inset:0;}
+.slide{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;justify-content:center;
+  padding:clamp(2rem,7vw,7rem);
+  opacity:0;visibility:hidden;
+  transform:translateY(14px) scale(0.995);
+  transition:opacity .55s cubic-bezier(.22,.61,.36,1), transform .55s cubic-bezier(.22,.61,.36,1);
+  pointer-events:none;
+}
+.slide.active{opacity:1;visibility:visible;transform:none;pointer-events:auto;}
+.slide.active .reveal{animation:rise .65s cubic-bezier(.22,.61,.36,1) both;}
+.slide.active .reveal:nth-child(2){animation-delay:.06s}
+.slide.active .reveal:nth-child(3){animation-delay:.12s}
+.slide.active .reveal:nth-child(4){animation-delay:.18s}
+.slide.active .reveal:nth-child(5){animation-delay:.24s}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+
+/* ---------- shared bits ---------- */
+.eyebrow{
+  font-family:'Geist Mono',ui-monospace,'SF Mono',Menlo,monospace;
+  text-transform:uppercase;letter-spacing:0.18em;font-size:0.72rem;font-weight:500;
+  color:var(--primary);display:inline-flex;align-items:center;gap:.6rem;
+}
+.eyebrow::before{content:"";width:22px;height:1.5px;background:var(--primary);display:inline-block;border-radius:2px;}
+h1{font-weight:600;line-height:1.02;}
+h2{font-weight:600;line-height:1.05;}
+p{color:var(--muted-foreground);line-height:1.55;}
+.lead{font-size:clamp(1.05rem,1.7vw,1.4rem);max-width:46ch;}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--primary);}
+
+.logo-badge{
+  display:inline-flex;align-items:center;gap:.65rem;
+  font-family:'Geist Mono',ui-monospace,monospace;font-size:.8rem;letter-spacing:.04em;
+  color:var(--foreground);font-weight:500;
+}
+.logo-mark{
+  width:30px;height:30px;border-radius:9px;
+  background:linear-gradient(150deg, var(--primary), oklch(0.55 0.13 38));
+  position:relative;box-shadow:0 6px 18px -6px var(--primary-ring);
+  display:grid;place-items:center;flex:none;
+}
+.logo-mark::after{
+  content:"";width:11px;height:11px;border-radius:50%;
+  border:2.5px solid oklch(0.99 0.005 84);
+}
+
+.chip{
+  display:inline-flex;align-items:center;gap:.45rem;
+  padding:.4rem .75rem;border-radius:999px;
+  background:var(--card);border:1px solid var(--border);
+  font-size:.82rem;color:var(--muted-foreground);font-weight:500;
+}
+.chip .dot{width:6px;height:6px}
+
+/* cards */
+.card{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:var(--radius);padding:1.25rem 1.35rem;
+  box-shadow:0 1px 0 oklch(1 0 0 / .6) inset, 0 10px 30px -22px oklch(0.23 0.006 60 / .5);
+}
+.card h3{font-size:1rem;font-weight:600;margin-bottom:.35rem;display:flex;align-items:center;gap:.55rem;}
+.card p{font-size:.9rem;line-height:1.5;}
+.card .ic{width:30px;height:30px;border-radius:8px;background:var(--primary-soft);color:var(--primary);
+  display:grid;place-items:center;flex:none;}
+.card .ic svg{width:16px;height:16px}
+
+.grid{display:grid;gap:1rem;}
+.muted-strong{color:var(--foreground);font-weight:500;}
+
+/* progress + chrome */
+.chrome{position:fixed;left:0;right:0;bottom:0;height:64px;display:flex;align-items:center;
+  justify-content:space-between;padding:0 clamp(2rem,7vw,7rem);z-index:30;pointer-events:none;}
+.dots{display:flex;gap:9px;pointer-events:auto;}
+.dots button{width:8px;height:8px;border-radius:50%;border:none;cursor:pointer;padding:0;
+  background:var(--border);transition:.25s;}
+.dots button.on{background:var(--primary);width:24px;border-radius:999px;}
+.counter{font-family:'Geist Mono',monospace;font-size:.72rem;letter-spacing:.1em;color:var(--muted-foreground);}
+.hint{font-family:'Geist Mono',monospace;font-size:.68rem;letter-spacing:.1em;color:var(--muted-foreground);opacity:.7;}
+.topbar{position:fixed;top:0;left:0;right:0;padding:clamp(1.4rem,3vw,2.2rem) clamp(2rem,7vw,7rem);
+  display:flex;justify-content:space-between;align-items:center;z-index:30;}
+.progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--primary),oklch(0.7 0.12 55));
+  z-index:40;transition:width .45s cubic-bezier(.22,.61,.36,1);box-shadow:0 0 12px var(--primary-ring);}
+
+/* slide-specific layouts */
+.two-col{display:grid;grid-template-columns:1.05fr 1fr;gap:clamp(2rem,5vw,5rem);align-items:center;}
+@media(max-width:900px){.two-col{grid-template-columns:1fr;gap:2rem}}
+
+.big{font-size:clamp(2.4rem,6.5vw,5.4rem);}
+.huge{font-size:clamp(3rem,8.5vw,7rem);}
+
+.strike{position:relative;color:var(--muted-foreground);}
+.strike::after{content:"";position:absolute;left:-2%;right:-2%;top:52%;height:2px;background:var(--primary);
+  transform:scaleX(0);transform-origin:left;}
+.active .strike::after{animation:strikethrough .7s .5s cubic-bezier(.22,.61,.36,1) forwards;}
+@keyframes strikethrough{to{transform:scaleX(1)}}
+
+.loop{display:flex;flex-direction:column;gap:.55rem;}
+.loop-row{display:flex;align-items:center;gap:.8rem;font-size:.92rem;color:var(--foreground);}
+.loop-row .n{font-family:'Geist Mono',monospace;font-size:.72rem;color:var(--primary);
+  width:24px;height:24px;border-radius:7px;background:var(--primary-soft);display:grid;place-items:center;flex:none;font-weight:600;}
+.loop-row .arrow{color:var(--muted-foreground);}
+
+.window{
+  background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;
+  box-shadow:0 30px 70px -40px oklch(0.23 0.006 60 / .65), 0 2px 0 oklch(1 0 0 /.6) inset;
+}
+.window .bar{height:38px;background:var(--secondary);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:7px;padding:0 14px;}
+.window .bar i{width:11px;height:11px;border-radius:50%;background:var(--border);display:block;}
+.window .bar i:nth-child(1){background:oklch(0.7 0.17 25)}
+.window .bar i:nth-child(2){background:oklch(0.82 0.15 80)}
+.window .bar i:nth-child(3){background:oklch(0.78 0.13 150)}
+.window .bar span{margin-left:10px;font-family:'Geist Mono',monospace;font-size:.7rem;color:var(--muted-foreground)}
+.window .body{padding:1rem 1.1rem;display:flex;flex-direction:column;gap:.55rem;}
+.wtask{display:flex;align-items:center;gap:.7rem;font-size:.85rem;}
+.wtask .pill{font-size:.66rem;font-family:'Geist Mono',monospace;padding:.1rem .45rem;border-radius:999px;
+  border:1px solid var(--border);color:var(--accent-foreground);background:var(--accent);font-weight:500;}
+.wtask .pill.hi{color:oklch(0.5 0.18 25);background:oklch(0.5 0.18 25 / .1);border-color:oklch(0.5 0.18 25 /.25)}
+.wtask .src{margin-left:auto;font-family:'Geist Mono',monospace;font-size:.66rem;color:var(--muted-foreground)}
+.wtask .cb{width:15px;height:15px;border-radius:5px;border:1.5px solid var(--border);flex:none}
+.wtask.done .cb{background:var(--primary);border-color:var(--primary)}
+.wtask.done span.t{color:var(--muted-foreground);text-decoration:line-through}
+
+.prompt-box{font-family:'Geist Mono',monospace;font-size:.8rem;line-height:1.6;color:var(--foreground);
+  background:var(--muted);border:1px solid var(--border);border-radius:10px;padding:.9rem 1rem;}
+.prompt-box .you{color:var(--primary);font-weight:600}
+.kbd{font-family:'Geist Mono',monospace;font-size:.68rem;padding:.12rem .4rem;border-radius:5px;
+  border:1px solid var(--border);background:var(--card);color:var(--muted-foreground);box-shadow:0 1.5px 0 var(--border);}
+</style>
+</head>
+<body>
+
+<div class="progress" id="bar"></div>
+
+<div class="topbar">
+  <div class="logo-badge reveal"><span class="logo-mark"></span> MISSION&nbsp;CONTROL</div>
+  <div class="chip reveal"><span class="dot"></span> built on Claude</div>
+</div>
+
+<div class="deck" id="deck">
+
+  <!-- 1 — TITLE -->
+  <section class="slide active">
+    <div class="eyebrow reveal">Hackathon&nbsp;·&nbsp;2026</div>
+    <h1 class="serif huge reveal" style="margin:.4rem 0 1.1rem;">Mission&nbsp;Control</h1>
+    <p class="lead reveal" style="font-size:clamp(1.2rem,2.2vw,1.7rem);color:var(--foreground);max-width:30ch;">
+      The only work dashboard you'll ever need.
+    </p>
+    <p class="lead reveal" style="margin-top:1rem;">
+      Your meetings, Slack, and Jira — swept by Claude into one local command center.
+      No SaaS. No accounts. <span class="muted-strong">Built on Claude, for everyone.</span>
+    </p>
+    <div class="reveal" style="margin-top:2.2rem;display:flex;gap:.7rem;flex-wrap:wrap;">
+      <span class="chip"><span class="dot"></span> Runs on your machine</span>
+      <span class="chip"><span class="dot"></span> Self-learning</span>
+      <span class="chip"><span class="dot"></span> Yours to reshape</span>
+    </div>
+  </section>
+
+  <!-- 2 — PROBLEM -->
+  <section class="slide">
+    <div class="eyebrow reveal">The status quo</div>
+    <h2 class="serif big reveal" style="margin:.6rem 0 1.4rem;max-width:18ch;">
+      You rent <span class="strike">five tools</span> to do one job.
+    </h2>
+    <div class="two-col">
+      <div class="reveal">
+        <p class="lead">
+          A project tracker here. A notes app there. A subscription for each. Your work —
+          and everyone you work with — scattered across someone else's servers, behind someone
+          else's paywall, shaped by someone else's roadmap.
+        </p>
+      </div>
+      <div class="reveal grid" style="grid-template-columns:1fr 1fr;">
+        <span class="chip" style="justify-content:center">$ Task tracker</span>
+        <span class="chip" style="justify-content:center">$ Notes app</span>
+        <span class="chip" style="justify-content:center">$ Docs / wiki</span>
+        <span class="chip" style="justify-content:center">$ Standup bot</span>
+        <span class="chip" style="justify-content:center">$ CRM / people</span>
+        <span class="chip" style="justify-content:center">$ Digest tool</span>
+      </div>
+    </div>
+    <p class="reveal" style="margin-top:1.8rem;font-size:1.05rem;color:var(--foreground);font-weight:500;">
+      Why pay for all of it — when you already have Claude?
+    </p>
+  </section>
+
+  <!-- 3 — THE IDEA -->
+  <section class="slide">
+    <div class="two-col">
+      <div>
+        <div class="eyebrow reveal">The idea</div>
+        <h2 class="serif big reveal" style="margin:.6rem 0 1.1rem;max-width:14ch;">One dashboard, run by Claude.</h2>
+        <p class="lead reveal">
+          Claude sweeps the connectors you already have, pulls out the tasks that are
+          <span class="muted-strong">actually yours</span>, and renders it all in a local dashboard.
+        </p>
+        <div class="reveal" style="margin-top:1.5rem;display:flex;flex-direction:column;gap:.7rem;">
+          <div class="loop-row"><span class="n">→</span> Meetings, Slack, Jira &amp; Confluence — read-only</div>
+          <div class="loop-row"><span class="n">→</span> Evidence-gated tasks: a real quote, or no task</div>
+          <div class="loop-row"><span class="n">→</span> Check things off — it writes back, and remembers</div>
+        </div>
+      </div>
+      <div class="reveal window">
+        <div class="bar"><i></i><i></i><i></i><span>localhost:3000 — Mission Control</span></div>
+        <div class="body">
+          <div class="wtask done"><span class="cb"></span><span class="t">Send Q3 forecast to billing</span><span class="src">meet</span></div>
+          <div class="wtask"><span class="cb"></span><span class="pill hi">high</span><span class="t">Unblock API rate-limit ticket</span><span class="src">jira</span></div>
+          <div class="wtask"><span class="cb"></span><span class="pill">med</span><span class="t">Reply to partner in #launch</span><span class="src">slack</span></div>
+          <div class="wtask"><span class="cb"></span><span class="pill">med</span><span class="t">Review onboarding copy</span><span class="src">doc</span></div>
+          <div class="wtask"><span class="cb"></span><span class="t">Confirm security scope w/ Mara</span><span class="src">meet</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 — LOCAL / TRULY YOURS -->
+  <section class="slide">
+    <div class="eyebrow reveal">Local-first</div>
+    <h2 class="serif big reveal" style="margin:.6rem 0 1.3rem;max-width:16ch;">Your data is truly yours.</h2>
+    <div class="two-col" style="align-items:start;">
+      <p class="lead reveal">
+        Every byte lives on your machine, under a git-ignored <code style="font-family:'Geist Mono',monospace;background:var(--muted);padding:.1rem .4rem;border-radius:5px;font-size:.85em;">data/</code> folder
+        that is its own repo. No server to trust. No vendor to outlive.
+      </p>
+      <div class="reveal grid" style="grid-template-columns:1fr 1fr;">
+        <div class="card">
+          <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>Stays put</h3>
+          <p>Nothing leaves your laptop — unless you choose to add a remote.</p>
+        </div>
+        <div class="card">
+          <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v6M12 22v-6M4.93 4.93l4.24 4.24M14.83 14.83l4.24 4.24M2 12h6M22 12h-6"/></svg></span>Full audit trail</h3>
+          <p>Every sync ends in a commit. <code style="font-family:'Geist Mono',monospace;font-size:.82em;">git revert</code> undoes any run.</p>
+        </div>
+        <div class="card">
+          <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></span>Privacy mode</h3>
+          <p>One toggle blurs names &amp; titles for screensharing.</p>
+        </div>
+        <div class="card">
+          <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></span>No hallucinations</h3>
+          <p>The engine refuses any task without a verbatim source quote.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 — SELF-LEARNING -->
+  <section class="slide">
+    <div class="eyebrow reveal">The compounding part</div>
+    <h2 class="serif big reveal" style="margin:.6rem 0 1.2rem;max-width:18ch;">It gets better every single run.</h2>
+    <div class="two-col" style="align-items:center;">
+      <div class="reveal">
+        <p class="lead" style="margin-bottom:1.4rem;">
+          Mission Control quietly builds a directory of your people, projects and channels — and
+          learns your judgment from what you check off, dismiss, or reopen. The context compounds.
+          <span class="muted-strong">The model proposes; a hardened engine disposes.</span>
+        </p>
+        <div class="grid" style="grid-template-columns:1fr 1fr;gap:.7rem;">
+          <span class="chip" style="justify-content:flex-start"><span class="dot"></span> Links people ↔ projects</span>
+          <span class="chip" style="justify-content:flex-start"><span class="dot"></span> Sticky done/snoozed</span>
+          <span class="chip" style="justify-content:flex-start"><span class="dot"></span> Learns from your actions</span>
+          <span class="chip" style="justify-content:flex-start"><span class="dot"></span> Merges duplicates</span>
+        </div>
+      </div>
+      <div class="reveal card" style="padding:1.5rem 1.6rem;">
+        <div class="eyebrow" style="margin-bottom:1rem;">The lessons loop</div>
+        <div class="loop">
+          <div class="loop-row"><span class="n">1</span> Claude extracts your tasks</div>
+          <div class="loop-row" style="padding-left:.1rem;color:var(--muted-foreground)"><span class="arrow">↓</span></div>
+          <div class="loop-row"><span class="n">2</span> You dismiss / reopen / re-tag</div>
+          <div class="loop-row" style="color:var(--muted-foreground)"><span class="arrow">↓</span></div>
+          <div class="loop-row"><span class="n">3</span> It writes that lesson to <code style="font-family:'Geist Mono',monospace;font-size:.82em;">lessons.md</code></div>
+          <div class="loop-row" style="color:var(--muted-foreground)"><span class="arrow">↺</span></div>
+          <div class="loop-row"><span class="n">4</span> Next run is sharper — about <em>your</em> work</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 — EXTEND -->
+  <section class="slide">
+    <div class="eyebrow reveal">Make it yours</div>
+    <h2 class="serif big reveal" style="margin:.6rem 0 1.2rem;max-width:17ch;">Reshape it by just talking to Claude.</h2>
+    <div class="two-col" style="align-items:center;">
+      <div class="reveal">
+        <p class="lead">
+          Need a new connector, a new view, a new field, a nightly sync? The whole thing is just
+          files Claude can edit. No other dashboard adapts to <span class="muted-strong">your</span> work like the
+          one your work reshapes on demand.
+        </p>
+        <div style="margin-top:1.5rem;display:flex;gap:.55rem;flex-wrap:wrap;">
+          <span class="chip">+ Notion / Linear</span>
+          <span class="chip">+ Per-person view</span>
+          <span class="chip">+ Effort field</span>
+          <span class="chip">+ 9am auto-sync</span>
+        </div>
+      </div>
+      <div class="reveal prompt-box">
+        <span class="you">you ›</span> "Add a weekly digest page and pull tasks from Linear too."<br><br>
+        <span style="color:var(--muted-foreground)">claude › reads the codebase, edits <code>app/</code> &amp; <code>sync.md</code>, ships it.</span><br><br>
+        <span style="color:var(--primary)">✓ done — refresh your dashboard.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 — CLOSING -->
+  <section class="slide" style="align-items:center;text-align:center;">
+    <div class="reveal logo-badge" style="justify-content:center;margin-bottom:1.6rem;font-size:.9rem;">
+      <span class="logo-mark"></span> MISSION&nbsp;CONTROL
+    </div>
+    <h2 class="serif reveal" style="font-size:clamp(2.2rem,6vw,4.8rem);max-width:20ch;margin:0 auto 1.2rem;">
+      The dashboard that adapts as your work adapts.
+    </h2>
+    <p class="lead reveal" style="margin:0 auto;max-width:42ch;font-size:clamp(1.05rem,1.8vw,1.35rem);">
+      Local. Self-learning. Yours to reshape. One command center for everything that's
+      actually <span class="muted-strong">on your plate</span> — and it's all on Claude.
+    </p>
+    <div class="reveal" style="margin-top:2.4rem;display:flex;gap:.7rem;justify-content:center;flex-wrap:wrap;">
+      <span class="chip"><span class="dot"></span> npm run dev</span>
+      <span class="chip"><span class="dot"></span> /setup</span>
+      <span class="chip"><span class="dot"></span> /sync</span>
+    </div>
+    <p class="reveal serif" style="margin-top:2.2rem;font-size:1.15rem;color:var(--primary);font-weight:500;">
+      Built on Claude, for everyone.
+    </p>
+  </section>
+
+</div>
+
+<div class="chrome">
+  <span class="counter"><span id="cur">01</span> / 07</span>
+  <div class="dots" id="dots"></div>
+  <span class="hint"><span class="kbd">←</span> <span class="kbd">→</span> to navigate</span>
+</div>
+
+<script>
+const slides=[...document.querySelectorAll('.slide')];
+const dotsWrap=document.getElementById('dots');
+const bar=document.getElementById('bar');
+const cur=document.getElementById('cur');
+let i=0;
+slides.forEach((_,n)=>{const b=document.createElement('button');b.onclick=()=>go(n);dotsWrap.appendChild(b);});
+const dots=[...dotsWrap.children];
+function go(n){
+  i=Math.max(0,Math.min(slides.length-1,n));
+  slides.forEach((s,k)=>s.classList.toggle('active',k===i));
+  dots.forEach((d,k)=>d.classList.toggle('on',k===i));
+  bar.style.width=((i+1)/slides.length*100)+'%';
+  cur.textContent=String(i+1).padStart(2,'0');
+}
+function next(){go(i+1)} function prev(){go(i-1)}
+document.addEventListener('keydown',e=>{
+  if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)){e.preventDefault();next();}
+  if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();prev();}
+  if(e.key==='Home')go(0); if(e.key==='End')go(slides.length-1);
+});
+let sx=null;
+document.addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});
+document.addEventListener('touchend',e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx;if(Math.abs(dx)>50)dx<0?next():prev();sx=null;},{passive:true});
+document.addEventListener('click',e=>{if(e.target.closest('.dots,.chrome,button,a'))return;
+  const half=window.innerWidth/2; e.clientX>half?next():prev();});
+go(0);
+</script>
+</body>
+</html>
