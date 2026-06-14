@@ -2,12 +2,7 @@
 
 # 🛰️ Mission Control
 
-**Your personal command center — run entirely by Claude.**
-
-Pulls your meetings, Slack, and Jira; extracts the tasks that are *yours*; keeps a living
-directory of your people, projects, and channels — and renders it all in a local dashboard.
-
-No server. No SaaS. No accounts. Your data never leaves your machine.
+**One to-do dashboard for everything on your plate — kept up to date by Claude.**
 
 **▶ [View the pitch deck](https://abhinxx.github.io/mission-control/)**
 
@@ -15,98 +10,121 @@ No server. No SaaS. No accounts. Your data never leaves your machine.
 
 ---
 
-## ✨ Set it up by pasting one prompt to Claude
+## What it actually does
 
-If you have [Claude Code](https://claude.com/claude-code), you don't need to read any further —
-just **paste this into Claude** and it does the whole thing for you:
+You spend all day in meetings, Slack, and Jira — and the things you're supposed to do get
+buried across all of them.
 
-```text
-Set up "Mission Control" for me, step by step, and ask me whenever you need input:
+**Mission Control fixes that.** Claude reads your meetings, Slack, and Jira, figures out which
+tasks are actually *yours*, and shows them in one simple dashboard on your own machine. You just
+check things off. Run it again tomorrow and it picks up what's new — and remembers what you've
+already done.
 
-1. Clone https://github.com/abhinxx/mission-control and cd into it.
-2. Run `npm install`.
-3. Read .claude/commands/setup.md and follow it: auto-discover my identity and
-   connected tools (Google Drive, Slack, Jira), confirm the details with me, and
-   write my config.
-4. Read .claude/commands/sync.md and follow it to pull my real meetings, Slack,
-   and Jira into the dashboard.
-5. Start the dev server and open http://localhost:3000 so I can see it.
-```
-
-That's the whole pitch: clone it, talk to Claude for two minutes, and you have *your* mission
-control — wired to *your* Slack, *your* Jira, *your* meetings.
+- 🖥️ **Runs on your laptop.** No server, no accounts, no SaaS. Your data never leaves your machine.
+- 🤖 **Claude is the engine.** It does the reading and sorting; you review.
+- 📈 **Gets smarter each run.** It learns your projects, your people, and your judgment over time.
 
 ---
 
-## 👀 Just want to see it first? (60-second demo)
+## Get started (5 minutes)
+
+### 1. Get the code running
 
 ```bash
+git clone https://github.com/abhinxx/mission-control.git
+cd mission-control
 npm install
-npm run seed:demo      # crafted fictional data — wiped the moment you sync for real
-npm run dev            # → http://localhost:3000
+npm run seed:demo     # loads example data so you can see what it looks like
+npm run dev           # open http://localhost:3000
 ```
 
-You'll land on a fully populated dashboard for a fictional PM. When you're ready to make it
-yours, run `/setup` then `/sync` in Claude Code (or paste the prompt above).
+You'll land on a **fully populated demo dashboard.** That's the example data — next you'll replace
+it with *your* real work.
+
+### 2. Make it yours — in Claude Code
+
+Open this folder in [Claude Code](https://claude.com/claude-code) and type:
+
+```
+/setup
+```
+
+It's a 2-minute chat: Claude finds your identity and your connected tools, confirms a few details
+with you, and clears the demo data. **One time only.**
+
+### 3. Do your first real sync
+
+```
+/sync
+```
+
+This pulls your actual meetings, Slack, and Jira and fills the dashboard with *your* tasks.
+
+> 💡 **Run your first 1–3 syncs on Claude Opus.** The first run builds your whole people/project
+> directory from scratch, so the smartest model is worth it. After that the context is established
+> and **Claude Sonnet handles daily runs great** (faster + cheaper).
+
+### 4. (Optional) Put it on autopilot
+
+Want it fresh every morning without thinking about it? Just ask Claude:
+
+```
+Set up a routine that runs /sync every weekday at 9am.
+```
+
+Done — your dashboard updates itself before you start the day.
 
 ---
 
-## 🧠 How it works — the model proposes, the engine disposes
+### ⚡ Shortcut: let Claude do steps 1–3 for you
 
+Don't want to run the commands yourself? Paste this into Claude Code and it does the whole thing:
+
+```text
+Set up "Mission Control" for me, and ask whenever you need input:
+1. Clone https://github.com/abhinxx/mission-control and cd into it.
+2. Run `npm install`.
+3. Read .claude/commands/setup.md and follow it (discover my identity + connectors, confirm with me).
+4. Read .claude/commands/sync.md and follow it to pull my real tasks in.
+5. Start the dev server and open http://localhost:3000.
 ```
-/setup  (once)  ─┐
-                 ├─►  data/  (JSON + Markdown)  ◄──  Next.js dashboard
-/sync   (engine) ┘   state / history / tasks        view + check off tasks
-```
 
-Claude does the fuzzy work — fetch, extract, judge what's relevant. But every **write** goes
-through `scripts/engine.mjs`, which enforces hard guarantees so you can trust it unattended:
+---
 
-- **🔒 `data/` is its own git repo.** Every run ends with a mandatory commit — `git -C data log`
-  is a full audit trail, `git -C data revert` undoes any run. Stays local unless *you* add a remote.
-- **🧾 Evidence gate.** Creating a task requires a verbatim quote from the source. No quote, no
-  task — hallucinated work items are refused.
-- **🧹 Validation + quarantine.** Bad titles/refs/emails are quarantined, never silently written.
-- **📌 Sticky status + enrichment.** Done/snoozed tasks are never reopened; re-seen tasks get dated
-  notes appended (your `detail` is never clobbered); reworded duplicates merge instead of piling up.
-- **📚 Lessons loop.** Extraction guidance only ever learns from *your* actions in the dashboard
-  (dismissals, reopens) — never from the model's own guesses.
+## What you'll need
 
-Merge logic is unit-tested: `npm test`.
+**[Claude Code](https://claude.com/claude-code)** + **Node.js 20+**, plus a few MCP connectors so
+Claude has something to read. Recommended:
 
-## 🧩 Make it your own — by chatting with Claude
-
-The **Extend** page in the dashboard has copy-ready prompts to add a connector (Notion, Linear,
-Outlook…), a new view, a new task field, or a sync schedule. Copy one, paste it into Claude Code,
-and it edits the codebase for you. The whole thing is just files Claude can change.
-
-## 🙈 Privacy
-
-- All your work data lives locally under `data/` and is **git-ignored** — it never leaves your machine.
-- Screensharing a real instance? Toggle **Privacy mode** in the sidebar to blur task titles, people,
-  and summaries (hover any field to peek).
-
-## 📂 Layout
-
-| Path | What |
+| Connector | Why |
 |---|---|
-| `.claude/commands/setup.md` | One-time onboarding skill |
-| `.claude/commands/sync.md` | The engine pipeline Claude follows each run |
-| `scripts/engine.mjs` | Hardened, idempotent persistence (the "disposes" half) |
-| `scripts/seed-demo.mjs` | The demo dataset |
-| `lib/types.ts` · `lib/store.ts` | Data model · read/write helpers |
-| `app/` · `components/` | Dashboard pages · UI |
-| `data/` *(git-ignored)* | Your local store: config, people, channels, `projects/<tag>/`, `runs/<id>/` |
+| **Slack** (or Microsoft Teams) | Where most asks reach you |
+| **Google Drive** | Meeting notes (e.g. Gemini "Notes by Gemini") — the #1 source of your tasks |
+| **Atlassian** (Jira + Confluence) | Tickets and @-mentions in comments |
 
-## ✅ Requirements
+More connectors = better coverage. Got Notion, Linear, Gmail, or Teams instead? You can add them
+just by asking Claude — see **Make it yours** below. Missing one entirely? It just stays off.
 
-- [Claude Code](https://claude.com/claude-code) with MCP connectors for **Google Drive**, **Slack**,
-  and **Atlassian** (Jira/Confluence). Gmail + Calendar are optional. Missing one? It just stays off
-  until you add it.
-- **Node.js 20+**
+---
+
+## Why you can trust it
+
+Claude proposes; a hardened local engine decides what actually gets saved:
+
+- **No made-up tasks.** A task is only created if there's a real verbatim quote from a meeting,
+  message, or ticket behind it.
+- **It never undoes your decisions.** Mark something done or snoozed and the next sync won't reopen it.
+- **Full undo.** Your `data/` folder is its own git repo — every sync is a commit you can revert.
+- **Stays private.** All your data is local and git-ignored. Toggle **Privacy mode** to blur names
+  and titles when screensharing.
+
+## Make it yours
+
+Open the **Extend** page in the dashboard for copy-ready prompts to add a connector, a new view, a
+new field, or a schedule. The whole app is just files Claude can edit — so you reshape it by asking.
 
 ---
 
 <div align="center">
-<sub>Built to be cloned, shared, and made your own. Local-first, forever.</sub>
+<sub>Local. Self-learning. Yours to reshape. Built on Claude, for everyone.</sub>
 </div>
