@@ -9,6 +9,8 @@ directory of your people, projects, and channels — and renders it all in a loc
 
 No server. No SaaS. No accounts. Your data never leaves your machine.
 
+**▶ [View the pitch deck](https://abhinxx.github.io/mission-control/)**
+
 </div>
 
 ---
